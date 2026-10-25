@@ -17,10 +17,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.context.ActiveProfiles;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest 
 @AutoConfigureMockMvc
+@ActiveProfiles("test") 
 public class PaymentIntentApiTests {
     @Autowired
     private MockMvc mockMvc;

@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 import jakarta.validation.Valid;
 
@@ -27,9 +28,11 @@ public class PaymentIntentController {
     public PaymentIntent create(
         @Valid
         @RequestBody
-        CreatePaymentIntentRequest request
+        CreatePaymentIntentRequest request,
+        @RequestHeader(value = "Idempotency-Key", required = false)
+        String idempotencyKey
     ) {
-        return paymentIntentService.create(request);
+        return paymentIntentService.create(request, idempotencyKey);
     }
 
     @GetMapping("/{id}") 
