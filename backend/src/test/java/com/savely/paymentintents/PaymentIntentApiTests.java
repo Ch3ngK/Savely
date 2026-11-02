@@ -152,4 +152,34 @@ public class PaymentIntentApiTests {
 
         assertEquals(created, retrieved);
     }
+
+    @Test
+    void create_sameKeyButDifferentAmount_returnsConflict() throws Exception {
+        String key = UUID.randomUUID().toString();
+
+        mockMvc.perform(
+            post("/api/payment-intents")
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"amount":20.00, "currency":"SGD"}
+                    """)
+        )
+        .andExpect(status().isCreated());
+
+        mockMvc.perform(
+            post("/api/payment-intents")
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"amount":30.00, "currency":"SGD"}
+                    """)
+        )
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.status").value(409))
+        .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"))
+        .andExpect(jsonPath("$.message").isNotEmpty())
+        .andExpect(jsonPath("$.timestamp").isNotEmpty())
+        .andExpect(jsonPath("$.path").value("/api/payment-intents"));
+    }
 }

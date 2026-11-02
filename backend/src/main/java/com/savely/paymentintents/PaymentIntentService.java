@@ -15,27 +15,6 @@ public class PaymentIntentService {
     } 
 
     public PaymentIntent create(CreatePaymentIntentRequest request, String idempotencyKey) {
-        if (idempotencyKey != null) {
-            Optional<PaymentIntentEntity> existing = 
-                repository.findByIdempotencyKey(idempotencyKey);       
-            
-            if (existing.isPresent()) {
-                PaymentIntent previous = existing.get().toResponse();
-
-                boolean sameAmount = 
-                    previous.amount().compareTo(request.amount()) == 0;
-            
-                boolean sameCurrency = 
-                    previous.currency().equals(request.currency());
-                
-                if (!sameAmount || !sameCurrency) {
-                    throw new IdempotencyConflictException();
-                }
-                return previous;
-            }
-        }
-
-        
         
         PaymentIntentEntity entity = new PaymentIntentEntity(
             UUID.randomUUID(),
@@ -46,7 +25,38 @@ public class PaymentIntentService {
             idempotencyKey
         );
 
-        return repository.save(entity).toResponse();
+        if (idempotencyKey == null) {
+            return repository.save(entity).toResponse();
+        }
+
+        PaymentIntent candidate = entity.toResponse();
+
+        repository.insertIfIdempotencyKeyAbsent(
+            candidate.id(),
+            candidate.amount(),
+            candidate.currency(),
+            candidate.status().name(),
+            candidate.createdAt(),
+            idempotencyKey
+        );
+
+        PaymentIntent stored = repository.findByIdempotencyKey(idempotencyKey)
+            .orElseThrow(() -> new IllegalStateException(
+                "Payment intent missing after idempotent insert"
+            ))
+            .toResponse();
+        
+        boolean sameAmount = 
+            stored.amount().compareTo(request.amount()) == 0;
+        
+        boolean sameCurrency =
+            stored.currency().equals(request.currency());
+        
+        if ( !sameAmount || !sameCurrency ) {
+            throw new IdempotencyConflictException();
+        }
+
+        return stored;
     }
 
     public Optional<PaymentIntent> findById(UUID id) {

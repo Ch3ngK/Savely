@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class PaymentIntentServiceTests {
     private final PaymentIntentRepository repository = mock(PaymentIntentRepository.class);
@@ -92,6 +93,33 @@ public class PaymentIntentServiceTests {
         PaymentIntent intent = paymentIntentService.create(request, key);
 
         assertEquals(existing.toResponse(), intent);
+        verify(repository).findByIdempotencyKey(key);
+        verify(repository, never()).save(any(PaymentIntentEntity.class));
+    }
+
+    @Test
+    void create_sameKeyButDifferentAmount_throwsConflict () {
+        String key = "retry-test-002";
+        UUID id = UUID.randomUUID();
+
+        PaymentIntentEntity entity = new PaymentIntentEntity(
+            id,
+            new BigDecimal("20.00"),
+            "SGD",
+            PaymentIntentStatus.CREATED,
+            Instant.parse("2026-10-25T00:00:00Z"),
+            key
+        );
+
+        when (repository.findByIdempotencyKey(key))
+            .thenReturn(Optional.of(entity));
+
+        CreatePaymentIntentRequest request = new CreatePaymentIntentRequest(new BigDecimal("30.00"), "SGD");
+
+        assertThrows(
+            IdempotencyConflictException.class,
+            () -> paymentIntentService.create(request, key)
+        );
         verify(repository).findByIdempotencyKey(key);
         verify(repository, never()).save(any(PaymentIntentEntity.class));
     }
