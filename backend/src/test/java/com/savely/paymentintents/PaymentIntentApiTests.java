@@ -182,4 +182,43 @@ public class PaymentIntentApiTests {
         .andExpect(jsonPath("$.timestamp").isNotEmpty())
         .andExpect(jsonPath("$.path").value("/api/payment-intents"));
     }
+
+    @Test
+    void create_invalidIdempotencyKeys_returnsBadRequest() throws Exception {
+        String[] invalidKeys = {"", "   ", "x".repeat(129)};
+        
+        for (String key : invalidKeys) {
+            mockMvc.perform(
+                post("/api/payment-intents")
+                    .header("Idempotency-Key", key)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"amount":20.00, "currency":"SGD"}
+                        """)
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.code").value("INVALID_IDEMPOTENCY_KEY"))
+            .andExpect(jsonPath("$.message").isNotEmpty());
+        }
+    
+    }   
+
+    @Test 
+    void create_maxLengthIdempotencyKey_returnsCreated() throws Exception {
+        String key = UUID.randomUUID().toString() + "x".repeat(92);
+
+        assertEquals(128, key.length());
+
+        mockMvc.perform(
+            post("/api/payment-intents")
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"amount":"20.00", "currency":"SGD"}
+                    """)
+        )
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").isNotEmpty());
+    }
 }

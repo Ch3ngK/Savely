@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.savely.paymentintents.IdempotencyConflictException;
+import com.savely.paymentintents.InvalidIdempotencyKeyException;
 
 @RestControllerAdvice 
 public class GlobalExceptionHandler {
@@ -44,6 +45,23 @@ public class GlobalExceptionHandler {
     );
 
     return ResponseEntity.status(409).body(error);
-}
+    }
+
+    @ExceptionHandler(InvalidIdempotencyKeyException.class)
+    public ResponseEntity<ApiError> handleInvalidIdempotencyKey(
+        InvalidIdempotencyKeyException exception,
+        HttpServletRequest request
+    ) {
+        ApiError error = new ApiError(
+            Instant.now(),
+            400,
+            "INVALID_IDEMPOTENCY_KEY",
+            exception.getMessage(),
+            request.getRequestURI()
+        );
+
+        return ResponseEntity.badRequest().body(error);
+    }
+    
 }
 

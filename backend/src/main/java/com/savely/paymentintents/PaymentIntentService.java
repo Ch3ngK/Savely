@@ -16,6 +16,11 @@ public class PaymentIntentService {
 
     public PaymentIntent create(CreatePaymentIntentRequest request, String idempotencyKey) {
         
+        if (idempotencyKey != null && 
+            (idempotencyKey.isBlank() || idempotencyKey.length() > 128)) {
+                throw new InvalidIdempotencyKeyException();
+            }
+
         PaymentIntentEntity entity = new PaymentIntentEntity(
             UUID.randomUUID(),
             request.amount().setScale(2, RoundingMode.UNNECESSARY),
