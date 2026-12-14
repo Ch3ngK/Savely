@@ -107,7 +107,7 @@ Flyway applies versioned migrations on startup. Hibernate uses `ddl-auto=validat
 | V3 | Create users with a non-blank display-name constraint. |
 | V4 | Add a nullable user foreign key to payment intents with `ON DELETE RESTRICT`. |
 
-V4 prepares the relationship in the database. The current payment request, entity, and response do not expose `user_id`, so the application still creates unlinked intents. User creation is a separate endpoint; it does not establish an authenticated identity.
+V4 introduces the user relationship in the database. Payment requests require `userId`; the service checks that the user exists, and both JPA saves and atomic inserts persist the owner. Responses include `userId`, and keyed retries must match the stored owner as well as the amount and currency. Legacy rows can retain a null owner. User creation is a separate endpoint; it does not establish an authenticated identity.
 
 ## Questions to explore next
 

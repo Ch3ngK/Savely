@@ -13,7 +13,7 @@ Read the [README](README.md) and [architecture walkthrough](docs/architecture.md
 | Writing and teaching | Clarify a concept, improve a setup step, or explain a failure case. |
 | Testing | Reproduce a bug or add a meaningful boundary or concurrency case. |
 | Mobile development | Improve validation feedback or propose retaining idempotency keys across retries. |
-| Backend development | Propose completing user-to-intent linking or designing a simulated payment state transition. |
+| Backend development | Propose authenticated ownership or design a simulated payment state transition. |
 | Database design | Review constraints or discuss how a future spending-limit check should behave under concurrent requests. |
 
 These are suggestions, not reserved tasks. Check the [issue tracker](https://github.com/Ch3ngK/Savely/issues) for existing work. For a substantial behavior or schema change, open an issue first so the problem, scope, and teaching value can be discussed. Small documentation fixes can go straight to a pull request.

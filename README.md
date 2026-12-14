@@ -51,7 +51,7 @@ You do not need a fintech background to participate. A clearer explanation or a 
 | Mobile demo | Check API health and create mock payment intents from an Expo / React Native app. |
 | Database evolution | Flyway migrations create the schema and add constraints incrementally. |
 
-The schema includes a nullable `payment_intents.user_id` foreign key. Linking an intent to a user is **not yet exposed by the API or mapped by the payment-intent entity**. The mobile demo also does not yet send idempotency keys.
+Payment creation requires an existing user's `userId`, and responses include that owner. The schema keeps `payment_intents.user_id` nullable for legacy records. This checks user existence, not the caller's identity: authentication remains future work. The mobile demo still needs user-ID support and does not yet send idempotency keys.
 
 ## Architecture
 
@@ -145,15 +145,16 @@ The API runs at `http://localhost:8080` by default. Check `GET /api/health` to c
 
 ### 3. Try a payment intent
 
-This PowerShell example sends the same request twice to demonstrate a retry. Both responses should contain the same intent ID.
+This PowerShell example creates a user, then sends the same payment request twice to demonstrate a retry. Both payment responses should contain the same intent ID.
 
 ```powershell
+$user = Invoke-RestMethod -Uri 'http://localhost:8080/api/users' -Method Post -ContentType 'application/json' -Body '{"displayName":"Alex"}'
 $request = @{
     Uri = 'http://localhost:8080/api/payment-intents'
     Method = 'Post'
     ContentType = 'application/json'
     Headers = @{ 'Idempotency-Key' = [guid]::NewGuid().ToString() }
-    Body = '{"amount":20.00,"currency":"SGD"}'
+    Body = (@{ amount = 20.00; currency = 'SGD'; userId = $user.id } | ConvertTo-Json)
 }
 $intent = Invoke-RestMethod @request
 $retry = Invoke-RestMethod @request
@@ -162,16 +163,16 @@ $retry
 Invoke-RestMethod "http://localhost:8080/api/payment-intents/$($intent.id)"
 ```
 
-With **curl**, run this command twice with the same key and body:
+With **curl**, first create a user through `POST /api/users` with `{"displayName":"Alex"}`. Replace `YOUR_USER_UUID` below with the returned ID, then run this command twice with the same key and body:
 
 ```sh
 curl -i http://localhost:8080/api/payment-intents \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: learning-retries-001' \
-  -d '{"amount":20.00,"currency":"SGD"}'
+  -d '{"amount":20.00,"currency":"SGD","userId":"YOUR_USER_UUID"}'
 ```
 
-Then change the amount while keeping that key to see a `409` conflict. Use a fresh key for a new operation. Keys are currently global across the application and have no expiry.
+Then change the amount while keeping that key to see a `409` conflict. Changing the owner with the same key also conflicts. Use a fresh key for a new operation. Keys are currently global across the application and have no expiry.
 
 ### 4. Start the mobile demo (optional)
 
@@ -192,6 +193,8 @@ Use `http://10.0.2.2:8080` for the Android emulator, or your computer's LAN IP f
 
 Run `npm start`, then open the demo in a compatible Expo client or simulator. Restart Expo after changing the environment file. `EXPO_PUBLIC_` values are included in the client bundle, so this URL must contain no secrets.
 
+The health-check screen works with the current API. The payment form still needs to submit an existing user's `userId`; until updated, its payment requests return `400`.
+
 ## API at a glance
 
 | Method | Route | Purpose |
@@ -201,13 +204,13 @@ Run `npm start`, then open the demo in a compatible Expo client or simulator. Re
 | `GET` | `/api/payment-intents/{id}` | Retrieve an intent, or return `404` if it does not exist. |
 | `POST` | `/api/users` | Create a user with `{"displayName":"Alex"}`. |
 
-Intent creation accepts amounts from `0.01` to `999999999999.99`, with at most two decimal places, and currency `SGD`. An idempotency key must be non-blank and at most 128 characters. Successful creates, including matching keyed retries, currently return `201`.
+Intent creation requires an existing user's UUID in `userId` and accepts amounts from `0.01` to `999999999999.99`, with at most two decimal places, and currency `SGD`. Missing user IDs return `400`; unknown users return `404` with code `USER_NOT_FOUND`. An idempotency key must be non-blank and at most 128 characters. Successful creates, including matching keyed retries for the same owner, currently return `201`.
 
 ## Learn by contributing
 
 Start with a small question: can the documentation explain a failure more clearly? Can a test demonstrate an edge case? Can the client make a retry safer?
 
-Possible next steps include user-to-intent linking, client-side idempotency keys, a simulated authorization lifecycle, and spending-limit rules. These are **areas to discuss**, rather than implemented features or committed delivery dates.
+Possible next steps include authenticated ownership, client-side user selection and idempotency keys, a simulated authorization lifecycle, and spending-limit rules. These are **areas to discuss**, rather than implemented features or committed delivery dates.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands, starter ideas, and the pull request workflow. Use [issues](https://github.com/Ch3ngK/Savely/issues) to ask questions, report bugs, or propose a change.
 
