@@ -21,10 +21,10 @@ public interface PaymentIntentRepository
         @Transactional // Runs this operation within a transaction.
         @Query(value = """
                 INSERT INTO payment_intents (
-                        id, amount, currency, status, created_at, idempotency_key
+                        id, amount, currency, status, created_at, idempotency_key, user_id
                 )
                 VALUES (
-                        :id, :amount, :currency, :status, :createdAt, :idempotencyKey
+                        :id, :amount, :currency, :status, :createdAt, :idempotencyKey, :userId
                 )
                 ON CONFLICT ON CONSTRAINT uq_payment_intents_idempotency_key
                 DO NOTHING
@@ -35,7 +35,8 @@ public interface PaymentIntentRepository
                 @Param("currency") String currency,
                 @Param("status") String status,
                 @Param("createdAt") Instant createdAt,
-                @Param("idempotencyKey") String idempotencyKey
+                @Param("idempotencyKey") String idempotencyKey,
+                @Param("userId") UUID userId
         );
 
 }

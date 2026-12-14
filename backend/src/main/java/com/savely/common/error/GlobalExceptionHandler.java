@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.savely.paymentintents.IdempotencyConflictException;
 import com.savely.paymentintents.InvalidIdempotencyKeyException;
+import com.savely.users.UserNotFoundException;
 
 @RestControllerAdvice 
 public class GlobalExceptionHandler {
@@ -42,7 +43,7 @@ public class GlobalExceptionHandler {
             "IDEMPOTENCY_CONFLICT",
             exception.getMessage(),
             request.getRequestURI()
-    );
+        );
 
     return ResponseEntity.status(409).body(error);
     }
@@ -61,6 +62,22 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ApiError> handleUserNotFound(
+        UserNotFoundException exception,
+        HttpServletRequest request
+    ) {
+        ApiError error = new ApiError(
+            Instant.now(),
+            404,
+            "USER_NOT_FOUND",
+            "User was not found",
+            request.getRequestURI()
+        );
+
+        return ResponseEntity.status(404).body(error);
     }
     
 }

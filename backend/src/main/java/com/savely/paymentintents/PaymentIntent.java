@@ -8,4 +8,6 @@ public record PaymentIntent(
     BigDecimal amount, 
     String currency, 
     PaymentIntentStatus status, 
-    Instant createdAt) {}
+    Instant createdAt,
+    UUID userId)
+    {};

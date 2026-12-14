@@ -33,6 +33,9 @@ public class PaymentIntentEntity {
     @Column(name = "idempotency_key", length = 128, updatable = false)
     private String idempotencyKey;
 
+    @Column(name = "user_id", nullable = true, updatable = false)
+    private UUID userId;
+
     protected PaymentIntentEntity() {
     }
 
@@ -42,7 +45,8 @@ public class PaymentIntentEntity {
         String currency,
         PaymentIntentStatus status,
         Instant createdAt,
-        String idempotencyKey
+        String idempotencyKey,
+        UUID userId
     ) {
         this.id = id;
         this.amount = amount;
@@ -50,10 +54,14 @@ public class PaymentIntentEntity {
         this.status = status;
         this.createdAt = createdAt;
         this.idempotencyKey = idempotencyKey;
+        this.userId = userId;
     }
 
     public PaymentIntent toResponse() {
-        return new PaymentIntent(id, amount, currency, status, createdAt);
+        return new PaymentIntent(id, amount, currency, status, createdAt, userId);
     }
 
+    public UUID getUserId() {
+        return this.userId;
+    }
 }

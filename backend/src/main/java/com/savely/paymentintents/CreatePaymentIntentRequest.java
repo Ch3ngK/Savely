@@ -1,4 +1,5 @@
 package com.savely.paymentintents;
+import java.util.UUID;
 import java.math.BigDecimal;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.DecimalMin;
@@ -14,5 +15,9 @@ public record CreatePaymentIntentRequest(
     
     @NotBlank
     @Pattern(regexp = "SGD")
-    String currency) {
+    String currency,
+
+    @NotNull
+    UUID userId
+    ) {
 }

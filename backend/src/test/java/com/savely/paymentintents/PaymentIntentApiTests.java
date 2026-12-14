@@ -5,6 +5,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
+import java.time.Instant;
+import java.math.BigDecimal;
+import org.junit.jupiter.api.BeforeEach;
+import com.savely.users.UserEntity;
+import com.savely.users.UserRepository;
+import tools.jackson.databind.node.ObjectNode;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -28,18 +35,47 @@ public class PaymentIntentApiTests {
     private MockMvc mockMvc;
     @Autowired 
     private JsonMapper jsonMapper;
+    @Autowired private UserRepository userRepository;
+    @Autowired private PaymentIntentRepository paymentRepository;
+    private UUID userId;
+
+    @BeforeEach
+    void createTestUser() {
+        userId = userRepository.save(new UserEntity(
+            UUID.randomUUID(), "Payment API test user", Instant.now())).getId();
+    }
+
+    private String paymentBody(String json) throws Exception {
+        ObjectNode body = (ObjectNode) jsonMapper.readTree(json);
+        body.put("userId", userId.toString());
+        return jsonMapper.writeValueAsString(body);
+    }
+
+    private String ownedPayment(UUID ownerId) {
+        return jsonMapper.writeValueAsString(new CreatePaymentIntentRequest(
+            new BigDecimal("20.00"), "SGD", ownerId));
+    }
+
+    private PaymentIntent createOwnedIntent(String key) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/payment-intents")
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON).content(ownedPayment(userId)))
+            .andExpect(status().isCreated()).andReturn();
+        return jsonMapper.readValue(result.getResponse().getContentAsString(), PaymentIntent.class);
+    }
 
     @Test 
     void create_validRequest_returnsCreatedIntent() throws Exception {
         mockMvc.perform(
             post("/api/payment-intents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":20.00,"currency":"SGD"}
-                    """)
+                    """))
             
         )
         .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.userId").value(userId.toString()))
         .andExpect(jsonPath("$.currency").value("SGD"))
         .andExpect(jsonPath("$.status").value("CREATED"))
         .andExpect(jsonPath("$.id").isNotEmpty())
@@ -51,9 +87,9 @@ public class PaymentIntentApiTests {
         mockMvc.perform(
             post("/api/payment-intents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":0, "currency":"SGD"}
-                    """)
+                    """))
         )
         .andExpect(status().isBadRequest());
     }
@@ -63,9 +99,9 @@ public class PaymentIntentApiTests {
         mockMvc.perform(
             post("/api/payment-intents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":-5.00, "currency":"SGD"}
-                    """)
+                    """))
         )
         .andExpect(status().isBadRequest());
     }
@@ -75,9 +111,9 @@ public class PaymentIntentApiTests {
         mockMvc.perform(
             post("/api/payment-intents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":20.123, "currency":"SGD"}
-                    """)
+                    """))
         )
         .andExpect(status().isBadRequest());
     }
@@ -87,9 +123,9 @@ public class PaymentIntentApiTests {
         mockMvc.perform(
             post("/api/payment-intents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"currency":"SGD"}
-                    """)
+                    """))
         )
         .andExpect(status().isBadRequest());
     }
@@ -99,9 +135,9 @@ public class PaymentIntentApiTests {
         mockMvc.perform(
             post("/api/payment-intents")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":20.00, "currency":"USD"}
-                    """)
+                    """))
         )
         .andExpect(status().isBadRequest());
     }
@@ -127,9 +163,9 @@ public class PaymentIntentApiTests {
         MvcResult createResult = mockMvc.perform(
                                     post("/api/payment-intents") 
                                         .contentType(MediaType.APPLICATION_JSON)
-                                        .content("""
+                                        .content(paymentBody("""
                                             {"amount":20.00, "currency":"SGD"}
-                                            """)
+                                            """))
                                     )
                                     .andExpect(status().isCreated())
                                     .andReturn();
@@ -151,6 +187,7 @@ public class PaymentIntentApiTests {
         );
 
         assertEquals(created, retrieved);
+        assertEquals(userId, paymentRepository.findById(created.id()).orElseThrow().getUserId());
     }
 
     @Test
@@ -161,9 +198,9 @@ public class PaymentIntentApiTests {
             post("/api/payment-intents")
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":20.00, "currency":"SGD"}
-                    """)
+                    """))
         )
         .andExpect(status().isCreated());
 
@@ -171,9 +208,9 @@ public class PaymentIntentApiTests {
             post("/api/payment-intents")
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":30.00, "currency":"SGD"}
-                    """)
+                    """))
         )
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.status").value(409))
@@ -192,9 +229,9 @@ public class PaymentIntentApiTests {
                 post("/api/payment-intents")
                     .header("Idempotency-Key", key)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
+                    .content(paymentBody("""
                         {"amount":20.00, "currency":"SGD"}
-                        """)
+                        """))
             )
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.status").value(400))
@@ -214,11 +251,56 @@ public class PaymentIntentApiTests {
             post("/api/payment-intents")
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                .content(paymentBody("""
                     {"amount":"20.00", "currency":"SGD"}
-                    """)
+                    """))
         )
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").isNotEmpty());
+    }
+
+    @Test
+    void create_missingUserId_returnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/payment-intents")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"amount\":20.00,\"currency\":\"SGD\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void create_unknownUser_returnsNotFoundWithoutSaving() throws Exception {
+        String key = UUID.randomUUID().toString();
+        mockMvc.perform(post("/api/payment-intents")
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON).content(ownedPayment(UUID.randomUUID())))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+        assertTrue(paymentRepository.findByIdempotencyKey(key).isEmpty());
+    }
+
+    @Test
+    void create_matchingRetry_returnsOriginalOwnedIntent() throws Exception {
+        String key = UUID.randomUUID().toString();
+        PaymentIntent original = createOwnedIntent(key);
+        PaymentIntent replayed = createOwnedIntent(key);
+        assertEquals(original, replayed);
+        assertEquals(userId, paymentRepository.findById(original.id()).orElseThrow().getUserId());
+    }
+
+    @Test
+    void create_sameKeyButDifferentUser_preservesOriginalOwner() throws Exception {
+        String key = UUID.randomUUID().toString();
+        UUID otherUserId = userRepository.save(new UserEntity(
+            UUID.randomUUID(), "Other payment user", Instant.now())).getId();
+        PaymentIntent original = createOwnedIntent(key);
+        mockMvc.perform(post("/api/payment-intents")
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON).content(ownedPayment(otherUserId)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        assertEquals(userId, paymentRepository.findById(original.id()).orElseThrow().getUserId());
+        assertEquals(original.id(), paymentRepository.findByIdempotencyKey(key).orElseThrow().toResponse().id());
     }
 }

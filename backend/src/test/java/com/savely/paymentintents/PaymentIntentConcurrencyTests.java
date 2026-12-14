@@ -6,6 +6,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import com.savely.users.UserEntity;
+import com.savely.users.UserRepository;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -30,12 +33,18 @@ public class PaymentIntentConcurrencyTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @Test
     void create_simultaneousMatchingRequests_createOneIntent() throws Exception {
         String key = UUID.randomUUID().toString();
-
+        UUID userId = userRepository.save(new UserEntity(
+            UUID.randomUUID(), "Concurrency test user", Instant.now()
+        )).getId();
+        
         CreatePaymentIntentRequest request = 
-            new CreatePaymentIntentRequest(new BigDecimal("20.00"), "SGD");
+            new CreatePaymentIntentRequest(new BigDecimal("20.00"), "SGD", userId);
         
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -66,6 +75,7 @@ public class PaymentIntentConcurrencyTests {
             PaymentIntent secondResult = second.get(10, TimeUnit.SECONDS);
 
             assertNotNull(firstResult);
+            assertEquals(userId, firstResult.userId());
             assertEquals(firstResult, secondResult);
 
             Long count = jdbcTemplate.queryForObject(
