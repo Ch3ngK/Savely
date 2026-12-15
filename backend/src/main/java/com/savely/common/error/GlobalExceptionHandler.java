@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.savely.paymentintents.IdempotencyConflictException;
 import com.savely.paymentintents.InvalidIdempotencyKeyException;
 import com.savely.users.UserNotFoundException;
+import com.savely.auth.EmailAlreadyRegisteredException;
 
 @RestControllerAdvice 
 public class GlobalExceptionHandler {
@@ -78,6 +79,22 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(404).body(error);
+    }
+
+    @ExceptionHandler(EmailAlreadyRegisteredException.class)
+    public ResponseEntity<ApiError> handleDuplicateEmail(
+        EmailAlreadyRegisteredException exception,
+        HttpServletRequest request
+    ) {
+        ApiError error = new ApiError(
+            Instant.now(),
+            409,
+            "EMAIL_ALREADY_REGISTERED",
+            "Email is already registered.",
+            request.getRequestURI()
+        );
+
+        return ResponseEntity.status(409).body(error);
     }
     
 }
