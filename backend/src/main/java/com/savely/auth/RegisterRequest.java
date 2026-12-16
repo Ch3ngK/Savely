@@ -4,6 +4,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import com.savely.auth.validation.ValidPassword;
+
 public record RegisterRequest(
     @NotBlank 
     @Size(max = 100) 
@@ -15,5 +17,6 @@ public record RegisterRequest(
     String email,
 
     @NotBlank
+    @ValidPassword
     String password
 ) {}
